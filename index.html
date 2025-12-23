@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Leech Biological Database</title>
+
+<style>
+/* ---------- BASE ---------- */
+body{
+  margin:0;
+  font-family:"Segoe UI",system-ui,sans-serif;
+  background:linear-gradient(120deg,#143a2e,#2e5a3f);
+  color:#eef7ef;
+  padding:32px;
+}
+
+.container{
+  max-width:1300px;
+  margin:auto;
+}
+
+/* ---------- CARD ---------- */
+.card{
+  background:rgba(255,255,255,0.08);
+  border-radius:18px;
+  padding:28px;
+  box-shadow:0 10px 30px rgba(0,0,0,0.45);
+  margin-bottom:34px;
+  position:relative;
+  overflow:visible;
+}
+
+/* ---------- HEADER ---------- */
+h1{
+  margin:0;
+  font-size:34px;
+  font-weight:700;
+}
+
+.intro{
+  margin-top:14px;
+  line-height:1.7;
+  font-size:16px;
+  color:#d6eadc;
+  max-width:calc(100% - 260px);
+}
+
+/* ---------- HEADER IMAGE ---------- */
+.header-leech-img{
+  position:absolute;
+  top:24px;
+  right:26px;
+  width:220px;
+  height:auto;
+  border-radius:14px;
+  box-shadow:0 10px 28px rgba(0,0,0,0.45);
+  border:1px solid rgba(255,255,255,0.25);
+  z-index:5;
+}
+
+/* ---------- SEARCH ---------- */
+.searchBox{
+  display:flex;
+  gap:14px;
+  align-items:center;
+}
+
+input{
+  flex:1;
+  padding:16px 20px;
+  border-radius:999px;
+  border:none;
+  outline:none;
+  background:rgba(255,255,255,0.18);
+  color:white;
+  font-size:16px;
+}
+
+input::placeholder{
+  color:#cfe3d6;
+}
+
+button{
+  padding:16px 30px;
+  border-radius:999px;
+  border:none;
+  background:#7fcf73;
+  color:#0b2a16;
+  font-weight:700;
+  cursor:pointer;
+}
+
+button:hover{
+  background:#9ae68e;
+}
+
+#count{
+  margin-top:16px;
+  font-weight:600;
+  color:#e8f6ec;
+}
+
+/* ---------- TABLE ---------- */
+.table-container{
+  background:rgba(255,255,255,0.08);
+  padding:16px;
+  border-radius:16px;
+  overflow-x:auto;
+}
+
+table{
+  width:100%;
+  min-width:1200px;
+  border-collapse:collapse;
+}
+
+th,td{
+  padding:14px 16px;
+  border-bottom:1px solid rgba(255,255,255,0.2);
+  font-size:15px;
+  vertical-align:top;
+}
+
+th{
+  background:rgba(255,255,255,0.18);
+  font-weight:700;
+}
+
+/* ---------- FASTA BUTTON ---------- */
+.fasta-btn{
+  padding:8px 14px;
+  border-radius:8px;
+  border:none;
+  background:#7fd18b;
+  color:#0b2a16;
+  font-weight:700;
+  cursor:pointer;
+}
+
+/* ---------- MODAL ---------- */
+.modal{
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.75);
+  z-index:1000;
+}
+
+.modal-content{
+  background:#0f2f1f;
+  max-width:900px;
+  margin:80px auto;
+  padding:24px;
+  border-radius:16px;
+}
+
+.modal pre{
+  white-space:pre-wrap;
+  word-break:break-all;
+  color:#dff3e7;
+}
+
+.close{
+  float:right;
+  font-size:26px;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<!-- ================= HEADER ================= -->
+<div class="card">
+  <h1>Leech Biological Database</h1>
+
+  <p class="intro">
+    This database provides structured biological, morphological and molecular
+    information on leech species (Class: <b>Hirudinea</b>).
+    It supports research in biodiversity, parasitology and medicinal biology.
+  </p>
+
+  <!-- REAL IMAGE -->
+  <img
+    src="leech.jpg"
+    alt="Medicinal leech (Hirudo medicinalis)"
+    class="header-leech-img">
+</div>
+
+<!-- ================= SEARCH ================= -->
+<div class="card">
+  <div class="searchBox">
+    <input id="search" placeholder="Search species, protein, gene...">
+    <button id="btn">Search</button>
+  </div>
+  <div id="count"></div>
+</div>
+
+<!-- ================= TABLE ================= -->
+<div class="card">
+  <div class="table-container">
+    <div id="table"></div>
+  </div>
+</div>
+
+</div>
+
+<!-- ================= FASTA MODAL ================= -->
+<div id="fastaModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeFasta()">×</span>
+    <h3>FASTA Sequence</h3>
+    <pre id="fastaText"></pre>
+  </div>
+</div>
+
+<!-- ================= SCRIPT ================= -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<script>
+const filePath = "./leech_data_table.xlsx";
+let rows = [], cols = [];
+
+fetch(filePath)
+  .then(res => res.arrayBuffer())
+  .then(ab => {
+    const wb = XLSX.read(new Uint8Array(ab), { type: "array" });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+    cols = Object.keys(rows[0]);
+    renderTable(rows);
+    document.getElementById("count").innerText =
+      rows.length + " records loaded";
+  });
+
+function renderTable(data){
+  let html = "<table><tr>";
+  cols.forEach(c => html += `<th>${c}</th>`);
+  html += "</tr>";
+
+  data.forEach(r => {
+    html += "<tr>";
+    cols.forEach(c => {
+      if (c.toLowerCase().includes("sequence")) {
+        html += `<td><button class="fasta-btn" onclick="openFasta('${r[c]}')">View FASTA</button></td>`;
+      } else {
+        html += `<td>${r[c]}</td>`;
+      }
+    });
+    html += "</tr>";
+  });
+
+  html += "</table>";
+  document.getElementById("table").innerHTML = html;
+}
+
+document.getElementById("btn").onclick = () => {
+  const q = search.value.toLowerCase();
+  renderTable(
+    rows.filter(r =>
+      cols.some(c => String(r[c]).toLowerCase().includes(q))
+    )
+  );
+};
+
+function openFasta(seq){
+  document.getElementById("fastaText").innerText = seq;
+  document.getElementById("fastaModal").style.display = "block";
+}
+
+function closeFasta(){
+  document.getElementById("fastaModal").style.display = "none";
+}
+</script>
+
+</body>
+</html>
